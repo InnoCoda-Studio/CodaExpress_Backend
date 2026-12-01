@@ -4,9 +4,12 @@ from django.db import models, transaction
 from django.utils import timezone
 
     
-
-
 class RiderWallet(models.Model):
+    class TopupMethod(models.TextChoices):
+        OPAY = "OPAY", "OPay"
+        TRANSFER = "TRANSFER", "Bank Transfer"
+        BANK_CONNECT = "BANK_CONNECT", "Connect Bank / Paystack"
+
     rider = models.OneToOneField(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
@@ -20,18 +23,21 @@ class RiderWallet(models.Model):
     commission_rate = models.DecimalField(
         max_digits=4,
         decimal_places=2,
-        default=Decimal("0.15"),  # 15% default; e.g. 0.10 for 10% tier/bicycle
+        default=Decimal("0.15"),
     )
     minimum_float = models.DecimalField(
         max_digits=10,
         decimal_places=2,
         default=Decimal("500.00"),
     )
+    preferred_topup_method = models.CharField(
+        max_length=20,
+        choices=TopupMethod.choices,
+        null=True,
+        blank=True,
+    )
     is_frozen = models.BooleanField(default=False)
     updated_at = models.DateTimeField(auto_now=True)
-
-    def __str__(self):
-        return f"Wallet: {self.rider.username} - ₦{self.balance}"
 
 
 class WalletTransaction(models.Model):
