@@ -6,11 +6,18 @@ from rest_framework import generics, permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+import math
+from datetime import timedelta
+from rest_framework.decorators import api_view, permission_classes
+from rest_framework.permissions import IsAuthenticated
+from authentication.models import RiderProfile
+
 from .models import (
     Order,
     OrderMessage,
     RiderWallet,
     WalletTransaction,
+
     settle_completed_order_commission,
 )
 from .serializers import OrderSerializer, OrderMessageSerializer
@@ -310,3 +317,85 @@ class OrderMessageListCreateView(generics.ListCreateAPIView):
     def perform_create(self, serializer):
         order = Order.objects.get(pk=self.kwargs["order_id"])
         serializer.save(sender=self.request.user, order=order)
+
+
+def _haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    earth_radius_km = 6371.0
+    d_lat = math.radians(lat2 - lat1)
+    d_lon = math.radians(lon2 - lon1)
+    a = (
+        math.sin(d_lat / 2) ** 2
+        + math.cos(math.radians(lat1))
+        * math.cos(math.radians(lat2))
+        * math.sin(d_lon / 2) ** 2
+    )
+    return 2 * earth_radius_km * math.asin(math.sqrt(a))
+
+
+def _get_attr(obj, *names, default=None):
+    for name in names:
+        if hasattr(obj, name):
+            val = getattr(obj, name)
+            if val is not None:
+                return val
+    return default
+
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def nearby_riders(request):
+    try:
+        lat = float(request.query_params.get("lat", ""))
+        lng = float(request.query_params.get("lng", ""))
+    except (TypeError, ValueError):
+        return Response({"riders": []})
+
+    try:
+        radius_km = float(request.query_params.get("radius_km", 15))
+    except (TypeError, ValueError):
+        radius_km = 15.0
+
+    vehicle_filter = (request.query_params.get("vehicle_type") or "").strip().upper()
+    freshness_cutoff = timezone.now() - timedelta(minutes=5)
+
+    qs = RiderProfile.objects.filter(
+        is_available=True,
+        current_latitude__isnull=False,
+        current_longitude__isnull=False,
+    ).select_related("user")
+
+    riders_payload = []
+    for rider in qs:
+        if rider.location_updated_at and rider.location_updated_at < freshness_cutoff:
+            continue
+
+        v_type = (rider.vehicle_type or Order.VehicleRequirement.MOTORCYCLE).upper()
+        if vehicle_filter and v_type != vehicle_filter:
+            continue
+
+        r_lat_f = float(rider.current_latitude)
+        r_lng_f = float(rider.current_longitude)
+        distance_km = _haversine_km(lat, lng, r_lat_f, r_lng_f)
+        if distance_km > radius_km:
+            continue
+
+        full_name = (
+            f"{rider.user.first_name} {rider.user.last_name}".strip()
+            or rider.user.username
+            or rider.user.phone_number
+            or f"Rider #{rider.id}"
+        )
+
+        riders_payload.append({
+            "id": rider.id,
+            "name": full_name,
+            "vehicle_type": v_type,
+            "latitude": r_lat_f,
+            "longitude": r_lng_f,
+            "heading": 0,
+            "distance_km": round(distance_km, 2),
+        })
+
+    riders_payload.sort(key=lambda r: r["distance_km"])
+    return Response({"riders": riders_payload})

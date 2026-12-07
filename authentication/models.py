@@ -112,6 +112,11 @@ class RiderProfile(models.Model):
     lasaa_permit = models.ImageField(upload_to="riders/lasaa/", blank=True, null=True)
     riders_card = models.ImageField(upload_to="riders/riders_card/", blank=True, null=True)
 
+    current_latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    current_longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    location_updated_at = models.DateTimeField(null=True, blank=True)
+
+
 
     def __str__(self):
         return f"{self.user.username} - {self.vehicle_type} ({self.verification_status})"
