@@ -15,6 +15,7 @@ from .views import (
     # GoogleLoginView,
     # FacebookLoginView,
 )
+from orders.views import nearby_riders, update_rider_location
 
 urlpatterns = [
     path('send-otp/', SendOTPView.as_view(), name='send_otp'),
@@ -35,6 +36,9 @@ urlpatterns = [
 
     path('verify-bank-account/', VerifyBankAccountView.as_view(), name='verify-bank-account'),
     path('riders/onboarding/', RiderProfileOnboardingView.as_view(), name='rider-onboarding'),
+
+    path("riders/nearby/", nearby_riders, name="nearby-riders"),
+    path("riders/location/", update_rider_location, name="update-rider-location"),
 ]
 
 

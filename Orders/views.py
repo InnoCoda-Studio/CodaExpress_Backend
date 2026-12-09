@@ -1,23 +1,21 @@
 from decimal import Decimal
 import random
+import math
+from datetime import timedelta
 from django.db import transaction
 from django.utils import timezone
 from rest_framework import generics, permissions, status
+from rest_framework.decorators import api_view, permission_classes
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-import math
-from datetime import timedelta
-from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import IsAuthenticated
 from authentication.models import RiderProfile
-
 from .models import (
     Order,
     OrderMessage,
     RiderWallet,
     WalletTransaction,
-
     settle_completed_order_commission,
 )
 from .serializers import OrderSerializer, OrderMessageSerializer
@@ -332,14 +330,54 @@ def _haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     return 2 * earth_radius_km * math.asin(math.sqrt(a))
 
 
-def _get_attr(obj, *names, default=None):
-    for name in names:
-        if hasattr(obj, name):
-            val = getattr(obj, name)
-            if val is not None:
-                return val
-    return default
+@api_view(["PATCH", "POST"])
+@permission_classes([IsAuthenticated])
+def update_rider_location(request):
+    lat = request.data.get("latitude", request.data.get("lat"))
+    lng = request.data.get("longitude", request.data.get("lng"))
 
+    if lat is None or lng is None:
+        return Response(
+            {"error": "latitude and longitude are required."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    try:
+        lat_val = float(lat)
+        lng_val = float(lng)
+    except (TypeError, ValueError):
+        return Response(
+            {"error": "Invalid latitude or longitude."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    rider_profile = getattr(request.user, "rider_profile", None)
+    if not rider_profile:
+        return Response(
+            {"error": "Rider profile not found."},
+            status=status.HTTP_404_NOT_FOUND,
+        )
+
+    now = timezone.now()
+    rider_profile.current_latitude = Decimal(str(round(lat_val, 6)))
+    rider_profile.current_longitude = Decimal(str(round(lng_val, 6)))
+    rider_profile.location_updated_at = now
+
+    update_fields = ["current_latitude", "current_longitude", "location_updated_at"]
+    if "is_available" in request.data:
+        rider_profile.is_available = bool(request.data.get("is_available"))
+        update_fields.append("is_available")
+
+    rider_profile.save(update_fields=update_fields)
+
+    return Response(
+        {
+            "message": "Rider location updated.",
+            "latitude": float(rider_profile.current_latitude),
+            "longitude": float(rider_profile.current_longitude),
+            "location_updated_at": now.isoformat(),
+        }
+    )
 
 
 @api_view(["GET"])

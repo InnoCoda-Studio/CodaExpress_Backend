@@ -8,6 +8,7 @@ from .views import (
     OrderMessageListCreateView,
     UpdateOrderFareView,
     nearby_riders,
+    update_rider_location,
 )
 from .wallet_views import (
     RiderWalletDetailView,
@@ -31,7 +32,8 @@ urlpatterns = [
     path("wallet/topup/method/", SetPreferredTopupMethodView.as_view(), name="wallet-topup-method"),
     path("wallet/topup/init/", InitializeWalletTopupView.as_view(), name="wallet-topup-init"),
     path("wallet/topup/verify/", VerifyWalletTopupView.as_view(), name="wallet-topup-verify"),
-    path("riders/nearby/", nearby_riders, name="nearby-riders"),
+    path("nearby/", nearby_riders, name="nearby-riders"),
+    path("location/", update_rider_location, name="update-rider-location")
      
 ]
 
