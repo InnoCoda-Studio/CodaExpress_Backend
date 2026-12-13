@@ -9,6 +9,9 @@ from .views import (
     UpdateOrderFareView,
     nearby_riders,
     update_rider_location,
+    MarkOrderMessagesReadView,
+     RiderActiveOrdersView,
+    RiderOrdersHistoryView,
 )
 from .wallet_views import (
     RiderWalletDetailView,
@@ -25,7 +28,13 @@ urlpatterns = [
     path("<int:pk>/accept/", AcceptOrderView.as_view(), name="accept-order"),
     path("<int:pk>/status/", UpdateOrderStatusView.as_view(), name="update-order-status"),
     path("<int:order_id>/messages/", OrderMessageListCreateView.as_view(), name="order-messages"),
+    path("<int:order_id>/messages/mark-read/",MarkOrderMessagesReadView.as_view(),name="mark-order-messages-read",),
     path("<int:pk>/update-fare/", UpdateOrderFareView.as_view(), name="update-fare"),
+
+    path("active/", RiderActiveOrdersView.as_view(), name="rider-active-orders"),
+    path("rider/history/", RiderOrdersHistoryView.as_view(), name="rider-order-history"),
+    path("rider/orders/", RiderOrdersHistoryView.as_view(), name="rider-order-list"),
+
 
     # Rider wallet & Paystack top-up endpoints
     path("wallet/", RiderWalletDetailView.as_view(), name="rider-wallet"),

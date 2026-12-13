@@ -3,7 +3,19 @@ from django.contrib.auth.models import AbstractUser
 from django.conf import settings
 from google.oauth2 import id_token
 from google.auth.transport import requests as google_request
+import os
+import uuid
+from django.conf import settings
 
+
+def rider_profile_upload_path(instance, filename):
+    ext = os.path.splitext(filename)[1].lower() or ".jpg"
+    return f"riders/profiles/rider_{instance.user_id}_{uuid.uuid4().hex[:10]}{ext}"
+
+
+def customer_profile_upload_path(instance, filename):
+    ext = os.path.splitext(filename)[1].lower() or ".jpg"
+    return f"customers/profiles/customer_{instance.user_id}_{uuid.uuid4().hex[:10]}{ext}"
 
 
 class User(AbstractUser):
@@ -66,7 +78,10 @@ class RiderProfile(models.Model):
     nin_number = models.CharField(max_length=11, unique=True, null=True, blank=True)
     nin_id_card_image = models.ImageField(upload_to="riders/ids/", null=True, blank=True)
     live_selfie = models.ImageField(upload_to="riders/selfies/", null=True, blank=True)
-    rider_profile = models.ImageField(upload_to="riders/profiles/", null=True, blank=True)
+    profile_picture = models.ImageField(
+        upload_to=rider_profile_upload_path, null=True, blank=True
+    )
+
 
     # 2. Basic Contact & Residential Info (Screen 2)
     residential_address = models.CharField(max_length=200, blank=True, null=True)
@@ -128,7 +143,9 @@ class CustomerProfile(models.Model):
         on_delete=models.CASCADE,
         related_name="customer_profile"
     )
-    profile_picture = models.ImageField(upload_to="customers/profiles/", null=True, blank=True)
+    profile_picture = models.ImageField(
+        upload_to=customer_profile_upload_path, null=True, blank=True
+    )
     default_address = models.CharField(max_length=255, blank=True, null=True)
     latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
     longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)

@@ -94,11 +94,12 @@ class RiderProfileSerializer(serializers.ModelSerializer):
     class Meta:
         model = RiderProfile
         fields = [
-            'id', 
-            'nin_number', 'nin_id_card_image', 'live_selfie', 
+            'id',
+            'profile_picture',
+            'nin_number', 'nin_id_card_image', 'live_selfie',
             'residential_address',
-            'vehicle_type', 'plate_number', 'vehicle_make', 
-            'vehicle_model', 'vehicle_year', 'vehicle_color', 
+            'vehicle_type', 'plate_number', 'vehicle_make',
+            'vehicle_model', 'vehicle_year', 'vehicle_color',
             'vehicle_photo', 'driver_license', 'vehicle_insurance', 'road_worthiness',
             'nipost_permit', 'lasaa_permit', 'riders_card',
             'emergency_full_name', 'emergency_phone_number', 'emergency_relationship',
@@ -112,20 +113,6 @@ class RiderProfileSerializer(serializers.ModelSerializer):
             for field in fields if field not in ['id', 'verification_status', 'admin_note', 'vehicle_type']
         }
 
-    def validate_vehicle_type(self, value):
-        if not value:
-            return value
-            
-        # Clean and map to match your exact uppercase model choices
-        cleaned = str(value).strip().lower()
-        mapping = {
-            'bicycle': 'BICYCLE',
-            'motorcycle': 'MOTORCYCLE',
-            'car': 'CAR'
-        }
-        
-        return mapping.get(cleaned, value.upper())
-    
 class CustomerProfileSerializer(serializers.ModelSerializer):
     email = serializers.EmailField(source='user.email', read_only=True)
     phone_number = serializers.CharField(source='user.phone_number', read_only=True)
@@ -146,10 +133,16 @@ class CustomerProfileSerializer(serializers.ModelSerializer):
             'profile_picture'
         ]
 
+
+
+
 class UserMeSerializer(serializers.ModelSerializer):
     rider_profile = RiderProfileSerializer(read_only=True)
     customer_profile = CustomerProfileSerializer(read_only=True)
     is_verified = serializers.SerializerMethodField()
+    profile_picture = serializers.ImageField(
+        required=False, allow_null=True, write_only=True
+    )
 
     class Meta:
         model = User
@@ -165,6 +158,7 @@ class UserMeSerializer(serializers.ModelSerializer):
             "is_verified",
             "rider_profile",
             "customer_profile",
+            "profile_picture",
         ]
 
     def get_is_verified(self, obj):
@@ -172,6 +166,28 @@ class UserMeSerializer(serializers.ModelSerializer):
         if rider and getattr(rider, "verification_status", "") == "APPROVED":
             return True
         return bool(getattr(obj, "is_phone_verified", False))
+
+    def update(self, instance, validated_data):
+        profile_picture = validated_data.pop("profile_picture", None)
+
+        for attr, value in validated_data.items():
+            setattr(instance, attr, value)
+        instance.save()
+
+        if profile_picture is not None:
+            role = str(getattr(instance, "role", "")).upper()
+            rider = RiderProfile.objects.filter(user=instance).first()
+            if role == "RIDER" and rider:
+                rider.profile_picture = profile_picture
+                rider.save(update_fields=["profile_picture"])
+            else:
+                customer, _ = CustomerProfile.objects.get_or_create(user=instance)
+                customer.profile_picture = profile_picture
+                customer.save(update_fields=["profile_picture"])
+
+        return instance
+
+
 
     
 class LoginSerializer(serializers.Serializer):
