@@ -821,3 +821,59 @@ class RiderOrdersHistoryView(generics.ListAPIView):
     def get_queryset(self):
         user = self.request.user
         return Order.objects.filter(rider=user).order_by("-created_at")
+
+
+class CancelOrderView(APIView):
+    """Customer or rider endpoint to cancel an order before pickup/transit"""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request, pk):
+        reason = str(
+            request.data.get("cancel_reason") or request.data.get("reason") or ""
+        ).strip()
+        with transaction.atomic():
+            order = Order.objects.select_for_update().filter(pk=pk).first()
+            if not order:
+                return Response(
+                    {"error": "Order not found."},
+                    status=status.HTTP_404_NOT_FOUND,
+                )
+            if order.customer != request.user and order.rider != request.user:
+                return Response(
+                    {"error": "Unauthorized."},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
+            if order.status == Order.Status.CANCELLED:
+                return Response(
+                    {
+                        "message": "Order is already cancelled.",
+                        "status": order.status,
+                        "order": OrderSerializer(order).data,
+                    }
+                )
+            if order.status not in [
+                Order.Status.PENDING,
+                Order.Status.ACCEPTED,
+            ]:
+                return Response(
+                    {
+                        "error": f"Cannot cancel order in status '{order.status}'."
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            order.status = Order.Status.CANCELLED
+            if reason and hasattr(order, "cancel_reason"):
+                order.cancel_reason = reason
+                order.save(update_fields=["status", "cancel_reason"])
+            else:
+                order.save(update_fields=["status"])
+
+            return Response(
+                {
+                    "message": "Order cancelled.",
+                    "status": order.status,
+                    "order": OrderSerializer(order).data,
+                }
+            )

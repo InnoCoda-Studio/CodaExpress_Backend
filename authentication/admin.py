@@ -182,7 +182,6 @@ class RiderProfileAdmin(admin.ModelAdmin):
             {
                 "fields": (
                     "nin_number",
-                    "rider_profile",
                     "rider_profile_preview",
                     "nin_id_card_image",
                     "nin_id_card_image_preview",
